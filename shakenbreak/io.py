@@ -194,19 +194,19 @@ def parse_energies(
                 energy = energy[0][0][0]  # Energy of first match in eV
         return converged, energy, aims_out
 
-    def parse_ASE_energy(defect_dir, dist, energy, ASE_out):
+    def parse_ase_energy(defect_dir, dist, energy, ase_out):
         """Parse ASE calculator energies from .xyz files."""
-        if os.path.exists(os.path.join(defect_dir, dist, "ASE_relaxed.xyz")):  # Default SnB output filename
-            ASE_out = os.path.join(defect_dir, dist, "ASE_relaxed.xyz")
+        if os.path.exists(os.path.join(defect_dir, dist, "ase_relaxed.xyz")):  # Default SnB output filename
+            ase_out = os.path.join(defect_dir, dist, "ase_relaxed.xyz")
         elif os.path.exists(os.path.join(defect_dir, dist, filename)):
-            ASE_out = os.path.join(defect_dir, dist, filename)
-        if ASE_out:
-            atoms = read(ASE_out)
+            ase_out = os.path.join(defect_dir, dist, filename)
+        if ase_out:
+            atoms = read(ase_out)
             energy = atoms.get_potential_energy()
             converged = atoms.info.get("converged", True) # assume converged if flag not present
         else:
             converged = False
-        return converged, energy, ASE_out
+        return converged, energy, ase_out
 
     energies = {"distortions": {}}  # maps each distortion to the energy of the optimised structure
 
@@ -276,7 +276,7 @@ def parse_energies(
         elif code.lower() in ["fhi-aims", "fhi_aims", "fhiaims"]:
             converged, energy, outcar = parse_fhi_aims_energy(defect_dir, dist, energy, outcar)
         elif code.lower() in ['ase', 'nequip', 'mace', 'mlip']:
-            converged, energy, outcar = parse_ASE_energy(defect_dir, dist, energy, outcar)
+            converged, energy, outcar = parse_ase_energy(defect_dir, dist, energy, outcar)
 
         if _format_distortion_names(dist) != "Label_not_recognized":
             dist_name = _format_distortion_names(dist)
@@ -465,12 +465,12 @@ def parse_structure(
 ) -> Structure | str:
     """
     Parses the output structure from different codes (VASP, CP2K, Quantum Espresso,
-    CATSEP, FHI-aims) and converts it to a ``pymatgen`` ``Structure`` object.
+    CATSEP, FHI-aims, ase) and converts it to a ``pymatgen`` ``Structure`` object.
 
     Args:
         code (:obj:`str`):
             Code used for geometry optimizations. Valid code names are:
-            "vasp", "espresso", "cp2k", "castep" and "fhi-aims" (case insensitive).
+            "vasp", "espresso", "cp2k", "castep" and "fhi-aims", "ase" (case insensitive).
         structure_path (:obj:`str`):
             Path to directory containing the structure file.
         structure_filename (:obj:`str`):
@@ -483,6 +483,7 @@ def parse_structure(
             - ``Quantum Espresso``: "espresso.out",
             - ``CASTEP``: "castep.castep" (castep output file is used)
             - ``Fhi-AIMS``: "geometry.in.next_step"
+            - ``ase``: "ase_relaxed.xyz"
 
     Returns:
         :obj:`Structure`:
@@ -501,6 +502,8 @@ def parse_structure(
             structure_filename = "geometry.in.next_step"
         elif code.lower() == "castep" and not structure_filename:
             structure_filename = "castep.castep"
+        elif code.lower() == "ase" and not structure_filename:
+            structure_filename == "ase_relaxed.xyz"
 
         structure = read_structure_w_ase(f"{structure_path}/{structure_filename}")
     return structure
