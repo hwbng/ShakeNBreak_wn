@@ -3031,6 +3031,34 @@ Chosen VASP error message: {error_string}
         assert test_yaml == new_yaml
         os.remove(f"{self.DATA_DIR}/{code}/{defect}/{defect}.yaml")
 
+        # ASE
+        code = "ase"
+        _result, _, _, _ = self._run_cli(
+            [
+                "parse",
+                "-d",
+                defect,
+                "-p",
+                f"{self.DATA_DIR}/{code}",
+                "--code",
+                code,
+            ],
+        )
+        assert os.path.exists(f"{self.DATA_DIR}/{code}/{defect}/{defect}.yaml")
+        with (
+            open(f"{self.DATA_DIR}/{code}/{defect}/test_{defect}.yaml") as test,
+            open(f"{self.DATA_DIR}/{code}/{defect}/{defect}.yaml") as new,
+        ):
+            test_yaml = yaml.safe_load(test)
+            new_yaml = yaml.safe_load(new)
+        # for updating file, due to small numerical updates etc:
+        # shutil.copyfile(
+        #     f"{self.DATA_DIR}/{code}/{defect}/{defect}.yaml",
+        #     f"{self.DATA_DIR}/{code}/{defect}/test_{defect}.yaml",
+        # )
+        assert test_yaml == new_yaml
+        os.remove(f"{self.DATA_DIR}/{code}/{defect}/{defect}.yaml")
+
     def test_analyse(self):
         """Test analyse() function."""
         defect = "v_Ti_0"

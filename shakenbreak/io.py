@@ -194,6 +194,20 @@ def parse_energies(
                 energy = energy[0][0][0]  # Energy of first match in eV
         return converged, energy, aims_out
 
+    def parse_ASE_energy(defect_dir, dist, energy, ASE_out):
+        """Parse ASE calculator energies from .xyz files."""
+        if os.path.exists(os.path.join(defect_dir, dist, "ASE_relaxed.xyz")):  # Default SnB output filename
+            ASE_out = os.path.join(defect_dir, dist, "ASE_relaxed.xyz")
+        elif os.path.exists(os.path.join(defect_dir, dist, filename)):
+            ASE_out = os.path.join(defect_dir, dist, filename)
+        if ASE_out:
+            atoms = read(ASE_out)
+            energy = atoms.get_potential_energy()
+            converged = atoms.info.get("converged", True) # assume converged if flag not present
+        else:
+            converged = False
+        return converged, energy, ASE_out
+
     energies = {"distortions": {}}  # maps each distortion to the energy of the optimised structure
 
     if defect == os.path.basename(os.path.normpath(path)) and not [
@@ -261,6 +275,8 @@ def parse_energies(
             converged, energy, outcar = parse_castep_energy(defect_dir, dist, energy, outcar)
         elif code.lower() in ["fhi-aims", "fhi_aims", "fhiaims"]:
             converged, energy, outcar = parse_fhi_aims_energy(defect_dir, dist, energy, outcar)
+        elif code.lower() in ['ase', 'nequip', 'mace', 'mlip']:
+            converged, energy, outcar = parse_ASE_energy(defect_dir, dist, energy, outcar)
 
         if _format_distortion_names(dist) != "Label_not_recognized":
             dist_name = _format_distortion_names(dist)
