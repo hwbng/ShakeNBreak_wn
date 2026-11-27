@@ -3002,6 +3002,49 @@ class Distortions:
 
         return distorted_defects_dict, self.distortion_metadata
 
+    def write_ase_files(
+        self,
+        output_path: str = ".",
+        verbose: bool | None = None,
+    ) -> tuple[dict, dict]:
+        """
+        Generates structure files for ase relaxations of all output
+        structures from ``Distortions.apply_distortions()``.
+
+        See the ``Distortions.apply_distortions()`` docstring for info on
+        the distortion generation approach.
+
+        Args:
+            output_path (:obj:`str`, optional):
+                Path to directory in which to write distorted defect structures
+                (Default is current directory: ".")
+            verbose (:obj:`bool`, optional):
+                Whether to print distortion information (bond atoms and
+                distances).
+                (Default: None -- medium level verbosity)
+
+        Returns:
+            :obj:`tuple`:
+                Tuple of dictionaries with new defects_dict (containing the
+                distorted structures) and defect distortion parameters.
+        """
+        distorted_defects_dict, self.distortion_metadata = self.apply_distortions(
+            verbose=verbose,
+        )
+
+        for folder_path, (  # loop for each defect in dict
+            struct,
+            charge,
+        ) in self._prepare_distorted_defect_inputs(
+            distorted_defects_dict, output_path, include_charge_state=True
+        ).items():
+            atoms = AseAtomsAdaptor.get_atoms(struct)
+            atoms.arrays.pop("oxi_states", None) # Remove oxidation states from .xyz file
+            atoms.info["charge"] = charge
+            io.write(f"{folder_path}/structure.xyz",atoms,format='extxyz')
+
+        return distorted_defects_dict, self.distortion_metadata
+
     @classmethod
     def from_structures(
         cls,

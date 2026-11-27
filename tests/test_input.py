@@ -115,6 +115,7 @@ class InputTestCase(unittest.TestCase):
         cls.CP2K_DATA_DIR = os.path.join(cls.DATA_DIR, "cp2k")
         cls.FHI_AIMS_DATA_DIR = os.path.join(cls.DATA_DIR, "fhi_aims")
         cls.ESPRESSO_DATA_DIR = os.path.join(cls.DATA_DIR, "quantum_espresso")
+        cls.ASE_DATA_DIR = os.path.join(cls.DATA_DIR, "ase")
         cls.CdTe_bulk_struc = Structure.from_file(
             os.path.join(cls.VASP_CDTE_DATA_DIR, "CdTe_Bulk_Supercell_POSCAR")
         )
@@ -3163,6 +3164,51 @@ class InputTestCase(unittest.TestCase):
             ) == _control_params("vac_1_Cd_0/Bond_Distortion_30.0%/control.in")
         # The input_file option is tested through the test for `generate_all()`
         # (in `test_cli.py`)
+
+    def test_write_ase_files(self):
+        """Test method write_ase_files."""
+        oxidation_states = {"Cd": +2, "Te": -2}
+        bond_distortions = [
+            0.3,
+        ]
+
+        Dist = input.Distortions(
+            {"vac_1_Cd": self.V_Cd_entries},
+            oxidation_states=oxidation_states,
+            bond_distortions=bond_distortions,
+            local_rattle=False,
+            stdev=0.25,  # old default
+            seed=42,  # old default
+        )
+        # Test `write_ase_files` method
+        for i in self.cdte_defect_folders_old_names:
+            if_present_rm(i)  # remove test-generated defect folders
+        _, _ = Dist.write_ase_files()
+        assert os.path.exists("vac_1_Cd_0/Unperturbed")
+
+        generated_input_struct = AseAtomsAdaptor.get_structure(
+            read("vac_1_Cd_0/Bond_Distortion_30.0%/structure.xyz")
+        )
+        test_input_struct = AseAtomsAdaptor.get_structure(
+            read(
+                os.path.join(
+                    self.ASE_DATA_DIR,
+                    "vac_1_Cd_0/Bond_Distortion_30.0%/structure.xyz",
+                )
+            )
+        )
+        assert test_input_struct == generated_input_struct
+
+        # Test PBC and charge state are kept, for every charge state of the defect
+        # (``Unperturbed`` is used as it is written for all charge states, whereas bond distortion
+        # folders are not when there are no neighbours to distort)
+        for charge in self.V_Cd.user_charges:
+            sign = "+" if charge > 0 else ""
+            struct = AseAtomsAdaptor.get_structure(read(f"vac_1_Cd_{sign}{charge}/Unperturbed/structure.xyz"))
+            assert all(struct.pbc)
+            # AseAtomsAdaptor stores atoms.info["charge"] in properties; ``struct.charge`` is
+            # instead computed from oxidation states
+            assert struct.properties["charge"] == charge
 
     def test_apply_distortions(self):
         """Test method apply_distortions."""
