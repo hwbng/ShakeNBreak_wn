@@ -127,7 +127,7 @@ def parse_energies(
 
     def parse_espresso_energy(defect_dir, dist, energy, espresso_out):
         """Parse Quantum Espresso energy from ``espresso.out`` file."""
-        if os.path.join(defect_dir, dist, "espresso.out"):  # Default SnB output filename
+        if os.path.exists(os.path.join(defect_dir, dist, "espresso.out")):  # Default SnB output filename
             espresso_out = os.path.join(defect_dir, dist, "espresso.out")
         elif os.path.exists(os.path.join(defect_dir, dist, filename)):
             espresso_out = os.path.join(defect_dir, dist, filename)
@@ -141,7 +141,7 @@ def parse_energies(
     def parse_cp2k_energy(defect_dir, dist, energy, cp2k_out):
         """Parse CP2K energy from relax.out file."""
         converged = False
-        if os.path.join(defect_dir, dist, "relax.out"):
+        if os.path.exists(os.path.join(defect_dir, dist, "relax.out")):
             cp2k_out = os.path.join(defect_dir, dist, "relax.out")
         elif os.path.exists(os.path.join(defect_dir, dist, filename)):
             cp2k_out = os.path.join(defect_dir, dist, filename)
@@ -176,7 +176,7 @@ def parse_energies(
     def parse_fhi_aims_energy(defect_dir, dist, energy, aims_out):
         """Parse FHI-aims energy from .out file."""
         converged = False
-        if os.path.join(defect_dir, dist, "aims.out"):
+        if os.path.exists(os.path.join(defect_dir, dist, "aims.out")):
             aims_out = os.path.join(defect_dir, dist, "aims.out")
         elif os.path.exists(os.path.join(defect_dir, dist, filename)):
             aims_out = os.path.join(defect_dir, dist, filename)
