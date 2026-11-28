@@ -28,6 +28,19 @@ def _parse_defect_dirs(path) -> list:
     ]
 
 
+def _ase_distortion_dirs(path) -> list:
+    """
+    Parse distortion directories in the specified path that contain an ASE input
+    structure (``structure.xyz``, written by ``snb-generate --code ase``).
+    """
+    distortion_prefixes = ("Rattled", "Unperturbed", "Bond_Distortion", "Dimer")
+    dist_dirs = []
+    for dir in sorted(os.listdir(path)):
+        dist_path = os.path.join(path, dir)
+        if dir.startswith(distortion_prefixes) and os.path.isfile(os.path.join(dist_path, "structure.xyz")):
+            dist_dirs.append(dist_path)
+    return dist_dirs
+
 def _write_code_input_files(
     Dist,
     code,
@@ -67,6 +80,8 @@ def _write_code_input_files(
         return Dist.write_castep_files(**kwargs)
     if code in ("fhi-aims", "fhi_aims", "fhiaims"):
         return Dist.write_fhi_aims_files(**kwargs)
+    if code in ("ase",): #TODO: Check if any aliases wanted; MACE, nequip etc.
+        return Dist.write_ase_files(verbose=verbose)
     return None
 
 
@@ -169,7 +184,7 @@ def snb():
 @click.option(
     "--code",
     help="Code to generate relaxation input files for. "
-    "Options: 'VASP', 'CP2K', 'espresso', 'CASTEP', 'FHI-aims'.",
+    "Options: 'VASP', 'CP2K', 'espresso', 'CASTEP', 'FHI-aims', 'ase'.",
     default="VASP",
     type=str,
     show_default=True,
@@ -398,7 +413,7 @@ def generate(
 @click.option(
     "--code",
     help="Code to generate relaxation input files for. "
-    "Options: 'VASP', 'CP2K', 'espresso', 'CASTEP', 'FHI-aims'.",
+    "Options: 'VASP', 'CP2K', 'espresso', 'CASTEP', 'FHI-aims', 'ase'.",
     type=str,
     default="VASP",
     show_default=True,
@@ -732,6 +747,124 @@ def run(submit_command, job_script, job_name_option, verbose):
         shell=True,
     )
 
+@snb.command(
+    name="run_ase",
+    context_settings=CONTEXT_SETTINGS,
+    no_args_is_help=True,
+)
+
+@click.option(
+    "--mlip",
+    help="MLIP package to use for the relaxations.",
+    type=click.Choice(["mace", "nequip"], case_sensitive=False),
+    required=True,
+)
+
+@click.option(
+    "--model",
+    "-m",
+    help="Path to a trained model file, or a MACE foundation-model name (e.g. 'small', 'mh-0').",
+    type=str,
+    required=True,
+)
+
+@click.option(
+    "--head",
+    help="Head to use for multihead MACE models (e.g. 'omat_pbe'). Case-sensitive.",
+    type=str,
+    default=None,
+)
+
+@click.option(
+    "--device",
+    help="Device to run the model on (e.g. 'cpu', 'cuda').",
+    type=str,
+    default="cpu",
+    show_default=True,
+)
+
+@click.option(
+    "--optimiser",
+    help="ASE optimiser to use for the relaxations.",
+    type=click.Choice(["BFGS", "LBFGS", "FIRE"]),
+    default="BFGS",
+    show_default=True,
+)
+
+@click.option(
+    "--fmax",
+    help="Force convergence criterion (eV/Å).",
+    type=float,
+    default=0.05,
+    show_default=True,
+)
+
+@click.option(
+    "--steps",
+    help="Maximum number of optimiser steps.",
+    type=int,
+    default=100,
+    show_default=True,
+)
+
+def run_ase(
+            mlip: str,
+            model: str,
+            head: str | None,
+            optimiser: str,
+            fmax: float,
+            steps: int,
+            device: str,
+            ):
+    """
+    Relax distortion folders with an MLIP via ASE. Runs the relaxations directly.
+
+    When run within a distortion folder (containing ``structure.xyz``), only that folder is
+    relaxed. When run within a defect folder, its distortion folders are relaxed. Otherwise,
+    the distortion folders of all defect folders in the current directory are relaxed.
+    """
+    from shakenbreak.mlip import _load_mlip_calculator, relax_distortion_folder
+
+    # Check if ase input file is in current directory
+    if os.path.isfile("structure.xyz"):
+        dist_dirs = ["."]
+    elif _running_in_defect_dir(
+        path=".",
+        warning_substring="calculations will only be run for the distortion folders in this directory.",
+    ):
+        # Check if distortion folders in current directory
+        dist_dirs = _ase_distortion_dirs(".")
+    else:
+        # Check for distortion folders in each defect folder
+        dist_dirs = []
+        for defect_dir in sorted(_parse_defect_dirs(".")):
+            dist_dirs += _ase_distortion_dirs(defect_dir)
+
+    # Otherwise nothing happens silently (e.g. wrong directory, or not generated with --code ase)
+    if not dist_dirs:
+        warnings.warn(
+            "No distortion folders containing `structure.xyz` were found, so no relaxations were "
+            "run. Generate them with `snb-generate --code ase`, and run this within a distortion "
+            "folder, a defect folder or the directory containing the defect folders."
+        )
+        return
+
+    calc = _load_mlip_calculator(mlip, model, device=device, head=head)
+
+    # Label saved in each ase_relaxed.xyz, so results from different models aren't mixed.
+    # Use the absolute path for model files, as the relative path depends on where this is run.
+    model_name = os.path.abspath(model) if os.path.isfile(model) else model
+    calc_label = f"{mlip}:{model_name}" + (f":{head}" if head else "")
+
+    for dist_dir in dist_dirs:
+        relax_distortion_folder(
+            dist_dir,
+            calc,
+            optimiser=optimiser,
+            fmax=fmax,
+            steps=steps,
+            calc_label=calc_label,
+        )
 
 @snb.command(
     name="parse",
@@ -758,7 +891,7 @@ def run(submit_command, job_script, job_name_option, verbose):
 @click.option(
     "--code",
     help="Code used to run the geometry optimisations. "
-    "Options: 'vasp', 'cp2k', 'espresso', 'castep', 'fhi-aims'.",
+    "Options: 'vasp', 'cp2k', 'espresso', 'castep', 'fhi-aims', 'ase'.",
     type=str,
     default="vasp",
     show_default=True,
@@ -771,6 +904,7 @@ def run(submit_command, job_script, job_name_option, verbose):
     is_flag=True,
     show_default=True,
 )
+
 def parse(defect, path, code, verbose):
     """
     Parse final energies of defect structures from relaxation output files.
