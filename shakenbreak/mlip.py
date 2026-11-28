@@ -142,6 +142,6 @@ def relax_distortion_folder(
     atoms.info["converged"] = bool(opt.run(fmax=fmax, steps=steps))
 
     write(output_file, atoms, format="extxyz", columns=XYZ_COLUMNS)
-    status = f"converged after {steps} steps" if atoms.info["converged"] else f"not converged after {steps} steps"
+    status = f"converged after {opt.nsteps} steps" if atoms.info["converged"] else f"not converged after {steps} steps"
     print(f"{folder_name}: {status}")
     return atoms.info["converged"]

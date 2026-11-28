@@ -852,8 +852,7 @@ def run_ase(
     calc = _load_mlip_calculator(mlip, model, device=device, head=head)
 
     # Label saved in each ase_relaxed.xyz, so results from different models aren't mixed.
-    # Use the absolute path for model files, as the relative path depends on where this is run.
-    model_name = os.path.abspath(model) if os.path.isfile(model) else model
+    model_name = os.path.basename(model)
     calc_label = f"{mlip}:{model_name}" + (f":{head}" if head else "")
 
     for dist_dir in dist_dirs:
