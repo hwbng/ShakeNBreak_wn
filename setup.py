@@ -178,6 +178,13 @@ setup(
         "pdf": [
             "pycairo",
         ],
+        #TODO: one unified mlip optional dependency?
+        "mace": [
+            "mace-torch",
+        ],
+        "nequip": [
+            "nequip"
+        ],
     },
     # Specify any non-python files to be distributed with the package
     package_data={
@@ -192,6 +199,7 @@ setup(
             "snb-generate = shakenbreak.cli:generate",
             "snb-generate_all = shakenbreak.cli:generate_all",
             "snb-run = shakenbreak.cli:run",
+            "snb-run-ase = shakenbreak.cli:run_ase",
             "snb-parse = shakenbreak.cli:parse",
             "snb-analyse = shakenbreak.cli:analyse",
             "snb-plot = shakenbreak.cli:plot",
