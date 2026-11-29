@@ -1,6 +1,7 @@
 """Relax ShakeNBreak distortion folders with ASE calculators (e.g. MLIPs)."""
 
 import os
+import warnings
 import ase.optimize
 from ase.io import read, write
 
@@ -13,20 +14,34 @@ def _load_mlip_calculator(mlip: str, model: str, device: str = "cpu",head: str |
     mlip = mlip.lower()
 
     if mlip == "mace":
-        from mace.calculators import MACECalculator, mace_mp
+        # torch emits FutureWarnings ("torch.jit.script/load is not supported...")
+        # when MACE is imported and its model is loaded.
+        with warnings.catch_warnings():
+            warnings.filterwarnings(
+                "ignore", message=".*torch.jit.* is not supported in Python 3.14", category=FutureWarning
+            )
+            try:
+                from mace.calculators import MACECalculator, mace_mp
+            except ImportError:
+                raise ImportError("""MACE is not installed in this environment. Install with
+                `pip install shakenbreak[mlips]` or `pip install mace-torch`""")
 
-        # head=None is fine for single-head models; MACE raises for multihead models without a head.
-        if os.path.isfile(model):
-            calc = MACECalculator(model_paths=model, device=device, default_dtype="float64", head=head)
-        else:
-            calc = mace_mp(model=model, device=device, default_dtype="float64", head=head)
+            # head=None is fine for single-head models; MACE raises for multihead models without a head.
+            if os.path.isfile(model):
+                calc = MACECalculator(model_paths=model, device=device, default_dtype="float64", head=head)
+            else:
+                calc = mace_mp(model=model, device=device, default_dtype="float64", head=head)
 
         if head and head not in calc.available_heads:
             raise ValueError(f"Head '{head}' not in model heads: {calc.available_heads}")
         return calc
 
     if mlip == "nequip":
-        from nequip.ase import NequIPCalculator
+        try:
+            from nequip.ase import NequIPCalculator
+        except ImportError:
+            raise ImportError("""NequIP is not installed in this environment. Install with 
+            `pip install shakenbreak[mlips]` or `pip install nequip`""")
 
         return NequIPCalculator.from_compiled_model(model, device=device)
 

@@ -178,13 +178,10 @@ setup(
         "pdf": [
             "pycairo",
         ],
-        #TODO: one unified mlip optional dependency?
-        "mace": [
+        "mlip": [
             "mace-torch",
-        ],
-        "nequip": [
             "nequip"
-        ],
+        ]
     },
     # Specify any non-python files to be distributed with the package
     package_data={
