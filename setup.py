@@ -178,10 +178,6 @@ setup(
         "pdf": [
             "pycairo",
         ],
-        "mlip": [
-            "mace-torch",
-            "nequip"
-        ]
     },
     # Specify any non-python files to be distributed with the package
     package_data={
