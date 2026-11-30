@@ -190,7 +190,13 @@ def relax_distortion_folder(
         atoms.info["calc_label"] = calc_label
 
     # load optimisation algorithm
-    opt_algo = getattr(ase.optimize, optimiser)
+    try:
+        opt_algo = getattr(ase.optimize, optimiser)
+    except AttributeError:
+        raise ValueError(f"""
+        Optimiser {optimiser} not found in ASE, see
+        https://docs.ase-lib.org/ase/optimize.html#local-optimization for a valid list
+        """)
     opt = opt_algo(atoms, logfile=folder / "ase_relax.log")
 
     def write_frame():
