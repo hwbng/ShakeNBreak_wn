@@ -3041,7 +3041,7 @@ class Distortions:
             atoms = AseAtomsAdaptor.get_atoms(struct)
             atoms.arrays.pop("oxi_states", None) # Remove oxidation states from .xyz file
             atoms.info["charge"] = charge
-            io.write(f"{folder_path}/structure.xyz",atoms,format='extxyz')
+            io.write(f"{folder_path}/input_structure.xyz",atoms,format='extxyz')
 
         return distorted_defects_dict, self.distortion_metadata
 

@@ -3187,13 +3187,13 @@ class InputTestCase(unittest.TestCase):
         assert os.path.exists("vac_1_Cd_0/Unperturbed")
 
         generated_input_struct = AseAtomsAdaptor.get_structure(
-            read("vac_1_Cd_0/Bond_Distortion_30.0%/structure.xyz")
+            read("vac_1_Cd_0/Bond_Distortion_30.0%/input_structure.xyz")
         )
         test_input_struct = AseAtomsAdaptor.get_structure(
             read(
                 os.path.join(
                     self.ASE_DATA_DIR,
-                    "vac_1_Cd_0/Bond_Distortion_30.0%/structure.xyz",
+                    "vac_1_Cd_0/Bond_Distortion_30.0%/input_structure.xyz",
                 )
             )
         )
@@ -3204,7 +3204,7 @@ class InputTestCase(unittest.TestCase):
         # folders are not when there are no neighbours to distort)
         for charge in self.V_Cd.user_charges:
             sign = "+" if charge > 0 else ""
-            struct = AseAtomsAdaptor.get_structure(read(f"vac_1_Cd_{sign}{charge}/Unperturbed/structure.xyz"))
+            struct = AseAtomsAdaptor.get_structure(read(f"vac_1_Cd_{sign}{charge}/Unperturbed/input_structure.xyz"))
             assert all(struct.pbc)
             # AseAtomsAdaptor stores atoms.info["charge"] in properties; ``struct.charge`` is
             # instead computed from oxidation states

@@ -31,13 +31,13 @@ def _parse_defect_dirs(path) -> list:
 def _ase_distortion_dirs(path) -> list:
     """
     Parse distortion directories in the specified path that contain an ASE input
-    structure (``structure.xyz``, written by ``snb-generate --code ase``).
+    structure (``input_structure.xyz``, written by ``snb-generate --code ase``).
     """
     distortion_prefixes = ("Rattled", "Unperturbed", "Bond_Distortion", "Dimer")
     dist_dirs = []
     for dir in sorted(os.listdir(path)):
         dist_path = os.path.join(path, dir)
-        if dir.startswith(distortion_prefixes) and os.path.isfile(os.path.join(dist_path, "structure.xyz")):
+        if dir.startswith(distortion_prefixes) and os.path.isfile(os.path.join(dist_path, "input_structure.xyz")):
             dist_dirs.append(dist_path)
     return dist_dirs
 
@@ -819,14 +819,14 @@ def run_ase(
     """
     Relax distortion folders with an MLIP via ASE. Runs the relaxations directly.
 
-    When run within a distortion folder (containing ``structure.xyz``), only that folder is
+    When run within a distortion folder (containing ``input_structure.xyz``), only that folder is
     relaxed. When run within a defect folder, its distortion folders are relaxed. Otherwise,
     the distortion folders of all defect folders in the current directory are relaxed.
     """
     from shakenbreak.mlip import _load_mlip_calculator, relax_distortion_folder
 
     # Check if ase input file is in current directory
-    if os.path.isfile("structure.xyz"):
+    if os.path.isfile("input_structure.xyz"):
         dist_dirs = ["."]
     elif _running_in_defect_dir(
         path=".",
@@ -843,9 +843,9 @@ def run_ase(
     # Otherwise nothing happens silently (e.g. wrong directory, or not generated with --code ase)
     if not dist_dirs:
         warnings.warn(
-            "No distortion folders containing `structure.xyz` were found, so no relaxations were "
-            "run. Generate them with `snb-generate --code ase`, and run this within a distortion "
-            "folder, a defect folder or the directory containing the defect folders."
+            "No distortion folders containing `input_structure.xyz` were found, so no relaxations "
+            "were run. Generate them with `snb-generate --code ase`, and run this within a "
+            "distortion folder, a defect folder or the directory containing the defect folders."
         )
         return
 

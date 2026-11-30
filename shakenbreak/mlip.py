@@ -79,11 +79,11 @@ def relax_distortion_folder(
     Folders whose ``ase_relaxed.xyz`` is converged are skipped. Otherwise, if
     ``ase_relax_trj.xyz`` exists (from an unconverged run, or one killed partway through,
     e.g. by the job time limit), the relaxation restarts from its last frame, else from
-    ``structure.xyz``.
+    ``input_structure.xyz``.
 
     Args:
         path (:obj:`str`):
-            Path to the distortion folder (containing ``structure.xyz``).
+            Path to the distortion folder (containing ``input_structure.xyz``).
         calc (:obj:`ase.calculators.calculator.Calculator`):
             ASE calculator to use for the relaxation (e.g. from ``_load_mlip_calculator``).
         optimiser (:obj:`str`):
@@ -131,7 +131,7 @@ def relax_distortion_folder(
         _check_calc_label(atoms, calc_label, trajectory_file)
     else:
         print(f"Relaxing {folder_name}...")
-        atoms = read(os.path.join(path, "structure.xyz"))
+        atoms = read(os.path.join(path, "input_structure.xyz"))
 
     atoms.calc = calc
 
