@@ -28,19 +28,6 @@ def _parse_defect_dirs(path) -> list:
     ]
 
 
-def _ase_distortion_dirs(path) -> list:
-    """
-    Parse distortion directories in the specified path that contain an ASE input
-    structure (``input_structure.xyz``, written by ``snb-generate --code ase``).
-    """
-    distortion_prefixes = ("Rattled", "Unperturbed", "Bond_Distortion", "Dimer")
-    dist_dirs = []
-    for dir in sorted(os.listdir(path)):
-        dist_path = os.path.join(path, dir)
-        if dir.startswith(distortion_prefixes) and os.path.isfile(os.path.join(dist_path, "input_structure.xyz")):
-            dist_dirs.append(dist_path)
-    return dist_dirs
-
 def _write_code_input_files(
     Dist,
     code,
@@ -823,31 +810,7 @@ def run_ase(
     relaxed. When run within a defect folder, its distortion folders are relaxed. Otherwise,
     the distortion folders of all defect folders in the current directory are relaxed.
     """
-    from shakenbreak.mlip import _load_mlip_calculator, relax_distortion_folder
-
-    # Check if ase input file is in current directory
-    if os.path.isfile("input_structure.xyz"):
-        dist_dirs = ["."]
-    elif _running_in_defect_dir(
-        path=".",
-        warning_substring="calculations will only be run for the distortion folders in this directory.",
-    ):
-        # Check if distortion folders in current directory
-        dist_dirs = _ase_distortion_dirs(".")
-    else:
-        # Check for distortion folders in each defect folder
-        dist_dirs = []
-        for defect_dir in sorted(_parse_defect_dirs(".")):
-            dist_dirs += _ase_distortion_dirs(defect_dir)
-
-    # Otherwise nothing happens silently (e.g. wrong directory, or not generated with --code ase)
-    if not dist_dirs:
-        warnings.warn(
-            "No distortion folders containing `input_structure.xyz` were found, so no relaxations "
-            "were run. Generate them with `snb-generate --code ase`, and run this within a "
-            "distortion folder, a defect folder or the directory containing the defect folders."
-        )
-        return
+    from shakenbreak.mlip import _load_mlip_calculator, relax_all
 
     calc = _load_mlip_calculator(mlip, model, device=device, head=head)
 
@@ -855,15 +818,14 @@ def run_ase(
     model_name = os.path.basename(model)
     calc_label = f"{mlip}:{model_name}" + (f":{head}" if head else "")
 
-    for dist_dir in dist_dirs:
-        relax_distortion_folder(
-            dist_dir,
-            calc,
-            optimiser=optimiser,
-            fmax=fmax,
-            steps=steps,
-            calc_label=calc_label,
-        )
+    # Finds and relaxes the distortion folders from the current directory (warns if none found)
+    relax_all(
+        calc,
+        optimiser=optimiser,
+        fmax=fmax,
+        steps=steps,
+        calc_label=calc_label,
+    )
 
 @snb.command(
     name="parse",

@@ -1,7 +1,9 @@
 """Relax ShakeNBreak distortion folders with ASE calculators (e.g. MLIPs)."""
 
+import contextlib
 import os
 import warnings
+from pathlib import Path
 import ase.optimize
 from ase.io import read, write
 
@@ -51,7 +53,7 @@ def _check_calc_label(atoms, calc_label: str | None, filename: str):
     """
     Raise an error if ``atoms`` (read from ``filename``) was relaxed with a different model
     than ``calc_label``, as energies from different models aren't comparable. Structures
-    without a label (e.g. from older runs) can't be checked.
+    without a label are not checked.
     """
     previous_label = atoms.info.get("calc_label")
     if calc_label and previous_label and previous_label != calc_label:
@@ -61,14 +63,56 @@ def _check_calc_label(atoms, calc_label: str | None, filename: str):
             f"of the folders."
         )
 
+def _ase_distortion_dirs(path, input_file: str = "input_structure.xyz") -> list:
+    """
+    Parse distortion directories in the specified path that contain an ASE input
+    structure ``input_file`` (by default ``input_structure.xyz``).
+    """
+    distortion_prefixes = ("Rattled", "Unperturbed", "Bond_Distortion", "Dimer")
+    dist_dirs = []
+
+    for dist_path in sorted(Path(path).iterdir()):
+        if dist_path.name.startswith(distortion_prefixes) and (dist_path / input_file).is_file():
+            dist_dirs.append(str(dist_path))
+    return dist_dirs
+
+def _find_ase_distortion_dirs(input_file: str = "input_structure.xyz") -> list:
+    """
+    Find the distortion folders (containing ``input_file``, by default
+    ``input_structure.xyz``) to relax, relative to the current directory: just ``"."`` if run
+    within a distortion folder, the distortion folders of the current directory if run within
+    a defect folder, otherwise the distortion folders of every defect folder in the current
+    directory.
+    """
+    # Imported here so that importing mlip.py doesn't import the CLI (click etc.)
+    from shakenbreak.cli import _parse_defect_dirs, _running_in_defect_dir
+
+    # Within a distortion folder
+    if os.path.isfile(input_file):
+        return ["."]
+
+    # Within a defect folder
+    if _running_in_defect_dir(
+        path=".",
+        warning_substring="calculations will only be run for the distortion folders in this directory.",
+    ):
+        return _ase_distortion_dirs(".", input_file=input_file)
+
+    # Within the directory containing the defect folders
+    dist_dirs = []
+    for defect_dir in sorted(_parse_defect_dirs(".")):
+        dist_dirs += _ase_distortion_dirs(defect_dir, input_file=input_file)
+    return dist_dirs
+
 def relax_distortion_folder(
     path: str,
     calc,
+    input_file: str = "input_structure.xyz",
     optimiser: str = "BFGS",
     fmax: float = 0.05,
     steps: int = 100,
     calc_label: str | None = None,
-) -> bool:
+) -> tuple[float, bool]:
     """
     Relax the structure in a single distortion folder with an ASE calculator.
 
@@ -78,14 +122,17 @@ def relax_distortion_folder(
 
     Folders whose ``ase_relaxed.xyz`` is converged are skipped. Otherwise, if
     ``ase_relax_trj.xyz`` exists (from an unconverged run, or one killed partway through,
-    e.g. by the job time limit), the relaxation restarts from its last frame, else from
-    ``input_structure.xyz``.
+    the relaxation restarts from its last frame, else from ``input_file``.
 
     Args:
         path (:obj:`str`):
-            Path to the distortion folder (containing ``input_structure.xyz``).
+            Path to the distortion folder (containing ``input_file``).
         calc (:obj:`ase.calculators.calculator.Calculator`):
             ASE calculator to use for the relaxation (e.g. from ``_load_mlip_calculator``).
+        input_file (:obj:`str`):
+            Name of the input structure file within the distortion folder (any format ASE
+            can read).
+            (Default: "input_structure.xyz", as written by ``snb-generate --code ase``)
         optimiser (:obj:`str`):
             Name of an ``ase.optimize`` optimiser (e.g. "BFGS", "LBFGS", "FIRE").
             (Default: "BFGS")
@@ -104,10 +151,13 @@ def relax_distortion_folder(
             (Default: None)
 
     Returns:
-        :obj:`bool`: Whether the relaxation is converged.
+        :obj:`tuple`: The final energy (eV) and whether the relaxation is converged, as
+        ``(energy, converged)``. For a skipped (already converged) folder, these are read
+        from its ``ase_relaxed.xyz``.
     """
-    output_file = os.path.join(path, "ase_relaxed.xyz")
-    trajectory_file = os.path.join(path, "ase_relax_trj.xyz")
+    folder = Path(path)
+    output_file = folder / "ase_relaxed.xyz"
+    trajectory_file = folder / "ase_relax_trj.xyz"
 
     # Path for printing, relative to where the command was run ("./Unperturbed" -> "Unperturbed").
     # When run within the distortion folder itself, use its name rather than "."
@@ -116,22 +166,22 @@ def relax_distortion_folder(
         folder_name = os.path.basename(os.getcwd())
 
     # Skip folders that are already converged
-    if os.path.isfile(output_file):
+    if output_file.is_file():
         previous = read(output_file)
         _check_calc_label(previous, calc_label, output_file)
         if previous.info.get("converged"):
             print(f"{folder_name} already converged, skipping...")
-            return True
+            return float(previous.get_potential_energy()), True
 
     # If no converged structure file exists, restart from last trajectory frame
-    restarting = os.path.isfile(trajectory_file)
+    restarting = trajectory_file.is_file()
     if restarting:
         print(f"Relaxing {folder_name} (restarting from last frame of ase_relax_trj.xyz)...")
         atoms = read(trajectory_file, index=-1)
         _check_calc_label(atoms, calc_label, trajectory_file)
     else:
         print(f"Relaxing {folder_name}...")
-        atoms = read(os.path.join(path, "input_structure.xyz"))
+        atoms = read(folder / input_file)
 
     atoms.calc = calc
 
@@ -141,7 +191,7 @@ def relax_distortion_folder(
 
     # load optimisation algorithm
     opt_algo = getattr(ase.optimize, optimiser)
-    opt = opt_algo(atoms, logfile=os.path.join(path, "ase_relax.log"))
+    opt = opt_algo(atoms, logfile=folder / "ase_relax.log")
 
     def write_frame():
         """Append the current structure, energy and forces to the trajectory file."""
@@ -159,4 +209,85 @@ def relax_distortion_folder(
     write(output_file, atoms, format="extxyz", columns=XYZ_COLUMNS)
     status = f"converged after {opt.nsteps} steps" if atoms.info["converged"] else f"not converged after {steps} steps"
     print(f"{folder_name}: {status}")
-    return atoms.info["converged"]
+    return float(atoms.get_potential_energy()), atoms.info["converged"]
+
+def relax_all(
+    calc,
+    path: str = ".",
+    input_file: str = "input_structure.xyz",
+    optimiser: str = "BFGS",
+    fmax: float = 0.05,
+    steps: int = 100,
+    calc_label: str | None = None,
+) -> dict:
+    """
+    Relax all distortion folders found from ``path`` with an ASE calculator, as done by
+    ``snb-run-ase``.
+
+    If ``path`` is a distortion folder (containing ``input_file``), only that folder is
+    relaxed. If it is a defect folder, its distortion folders are relaxed. Otherwise, the
+    distortion folders of all defect folders in ``path`` are relaxed. Each folder is relaxed
+    with ``relax_distortion_folder``, so converged folders are skipped and unconverged ones
+    restart from their trajectory.
+
+    Args:
+        calc (:obj:`ase.calculators.calculator.Calculator`):
+            ASE calculator to use for the relaxations.
+        path (:obj:`str`):
+            Path to a distortion folder, a defect folder, or the directory containing the
+            defect folders.
+            (Default: current directory)
+        input_file (:obj:`str`):
+            Name of the input structure file within each distortion folder.
+            (Default: "input_structure.xyz")
+        optimiser (:obj:`str`):
+            Name of an ``ase.optimize`` optimiser (e.g. "BFGS", "LBFGS", "FIRE").
+            (Default: "BFGS")
+        fmax (:obj:`float`):
+            Force convergence criterion, in eV/Å.
+            (Default: 0.05)
+        steps (:obj:`int`):
+            Maximum number of optimiser steps for each relaxation.
+            (Default: 100)
+        calc_label (:obj:`str`):
+            Label identifying the model used, see ``relax_distortion_folder``.
+            (Default: None)
+
+    Returns:
+        :obj:`dict`: The final energy (eV) and whether each relaxation is converged, grouped
+        by defect folder name, as {defect: {distortion folder: (energy, converged)}}.
+        Empty if no distortion folders were found.
+    """
+    # Work from specified ``path`` as the folder search is relative to the current directory
+    with contextlib.chdir(path):
+        dist_dirs = _find_ase_distortion_dirs(input_file=input_file)
+
+        if not dist_dirs:
+            warnings.warn(
+                f"No distortion folders containing `{input_file}` were found in {os.getcwd()}, so "
+                f"no relaxations were run. Generate them with `snb-generate --code ase`, and run "
+                f"this within (or set `path` to) a distortion folder, a defect folder or the "
+                f"directory containing the defect folders."
+            )
+            return {}
+
+        results = {}
+        for dist_dir in dist_dirs:
+            energy_and_convergence = relax_distortion_folder(
+                dist_dir,
+                calc,
+                input_file=input_file,
+                optimiser=optimiser,
+                fmax=fmax,
+                steps=steps,
+                calc_label=calc_label,
+            )
+
+            # assuming standard SnB format (defect/bond_distortion)
+            abs_dist_dir = Path(dist_dir).absolute()
+            defect_name = abs_dist_dir.parent.name
+            distortion_name = abs_dist_dir.name
+            if defect_name not in results:
+                results[defect_name] = {}
+            results[defect_name][distortion_name] = energy_and_convergence
+    return results
