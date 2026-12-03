@@ -5,6 +5,7 @@ import os
 import warnings
 from pathlib import Path
 import ase.optimize
+import numpy as np
 from ase.io import read, write
 
 # Per-atom columns written to the output xyz files. Leaves out per-atom energies (and per-atom
@@ -165,11 +166,16 @@ def relax_distortion_folder(
     if folder_name == ".":
         folder_name = os.path.basename(os.getcwd())
 
-    # Skip folders that are already converged
+    # Skip folders that are already converged (checks for converged=T flag and fmax)
     if output_file.is_file():
         previous = read(output_file)
         _check_calc_label(previous, calc_label, output_file)
-        if previous.info.get("converged"):
+        previous_fmax = np.linalg.norm(previous.get_forces(), axis=1).max()
+        # Only warn for runs converged with a looser fmax (unconverged runs are just restarted)
+        if previous.info.get("converged") and previous_fmax > fmax:
+            warnings.warn(f"Old {output_file} has fmax {previous_fmax:.4f}, which is greater than the current "
+                          f"criterion {fmax}. Rerunning...")
+        if previous.info.get("converged") and previous_fmax < fmax:
             print(f"{folder_name} already converged, skipping...")
             return float(previous.get_potential_energy()), True
 

@@ -168,6 +168,28 @@ class MlipTestCase(unittest.TestCase):
         printed = [str(call) for call in mock_print.call_args_list]
         self.assertTrue(any("already converged, skipping" in text for text in printed))
 
+    def test_rerun_tighter_fmax(self):
+        # Converge with a loose fmax first
+        mlip.relax_distortion_folder(self.distorted_folder, lj_calculator(), fmax=0.1, steps=500)
+        relaxed = read(os.path.join(self.distorted_folder, "ase_relaxed.xyz"))
+        loose_fmax = np.linalg.norm(relaxed.get_forces(), axis=1).max()
+        self.assertGreater(loose_fmax, 0.01)  # otherwise the rerun below would be skipped
+
+        # A tighter fmax should warn and rerun, rather than skip
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always")
+            _, converged = mlip.relax_distortion_folder(
+                self.distorted_folder, lj_calculator(), fmax=0.01, steps=500
+            )
+        self.assertTrue(converged)
+        self.assertTrue(any("greater than the current criterion 0.01" in str(warning.message) for warning in w))
+        relaxed = read(os.path.join(self.distorted_folder, "ase_relaxed.xyz"))
+        self.assertLess(np.linalg.norm(relaxed.get_forces(), axis=1).max(), 0.01)
+
+        # Going back to the looser fmax should skip (calc=None would error if used)
+        _, converged = mlip.relax_distortion_folder(self.distorted_folder, calc=None, fmax=0.1)
+        self.assertTrue(converged)
+
     def test_label_mismatch(self):
         mlip.relax_distortion_folder(
             self.distorted_folder, lj_calculator(), steps=500, calc_label="lj1"
