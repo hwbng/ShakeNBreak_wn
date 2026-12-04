@@ -123,6 +123,31 @@ class MlipTestCase(unittest.TestCase):
         self.assertEqual(sorted(results["v_Cd_0"]), distortions)
         self.assertEqual(sorted(results["v_Cd_+1"]), distortions)
 
+    def test_relax_all_from_folder(self):
+        # Workflow after snb-regenerate: relax all folders, add a "_from_" folder (as written by
+        # write_retest_inputs), then rerun relax_all, which should only relax the new folder
+        defect_dir = os.path.join(self.cdte_dir, "v_Cd_+1")
+        mlip.relax_all(lj_calculator(), path=defect_dir, steps=500, calc_label="lj")
+
+        # Dummy distorted structure file from v_Cd_0 to be relaxed in the +1 state
+        from_folder = os.path.join(defect_dir, "Bond_Distortion_-10.0%_from_0")
+        os.mkdir(from_folder)
+        source_folder = os.path.join(self.cdte_dir, "v_Cd_0", "Bond_Distortion_-10.0%")
+        atoms = read(os.path.join(source_folder, "input_structure.xyz"))
+        atoms.info = {"charge": 1}
+        atoms.write(os.path.join(from_folder, "input_structure.xyz"), format="extxyz")
+
+        results = mlip.relax_all(lj_calculator(), path=defect_dir, steps=500, calc_label="lj")
+
+        # New folder is in the results and relaxed, keeping its charge
+        self.assertIn("Bond_Distortion_-10.0%_from_0", results["v_Cd_+1"])
+        energy, converged = results["v_Cd_+1"]["Bond_Distortion_-10.0%_from_0"]
+        self.assertTrue(converged)
+        relaxed = read(os.path.join(from_folder, "ase_relaxed.xyz"))
+        self.assertAlmostEqual(relaxed.get_potential_energy(), energy)
+        self.assertEqual(relaxed.info["charge"], 1)
+        self.assertEqual(relaxed.info["calc_label"], "lj")
+
     def test_unconverged(self):
         _,converged = mlip.relax_distortion_folder(self.distorted_folder,lj_calculator(),steps=2)
         self.assertFalse(converged)

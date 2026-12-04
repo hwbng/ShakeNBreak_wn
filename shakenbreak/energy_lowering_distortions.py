@@ -7,9 +7,11 @@ import copy
 import os
 import shutil
 import warnings
+from pathlib import Path
 
 import pandas as pd
 from ase.io import write as ase_write
+from ase.io import read
 from doped.utils.plotting import format_defect_name
 from pymatgen.core.structure import Structure
 
@@ -225,15 +227,17 @@ def _prune_dict_across_charges(
             Dictionary with defects and charge states to analyse.
         output_path (:obj:`str`)::
             Path to directory with your distorted defect calculations
-            (need CONTCAR files for structure matching) and
+            (need code output/structure files for structure matching) and
             distortion_metadata.json.
             (Default is current directory = "./")
         code (:obj:`str`, optional):
             Code used for the geometry relaxations. Supported code names are:
-            "vasp", "espresso", "cp2k" and "fhi-aims" (case insensitive).
+            "vasp", "espresso", "cp2k", "castep", "fhi-aims" and "ase"
+            (case insensitive).
             (Default: "vasp")
         structure_filename (:obj:`str`, optional):
-            Name of the file containing the structure.
+            Name of the file containing the structure. Must be set for
+            codes other than VASP, e.g. "ase_relaxed.xyz" for ASE.
             (Default: CONTCAR)
         min_dist (:obj:`float`):
             Minimum atomic displacement threshold between structures, in
@@ -317,7 +321,7 @@ def _prune_dict_across_charges(
                     print(
                         f"Problem parsing structures for {defect_species}. This species will be skipped "
                         f"and will not be included in low_energy_defects (check relaxation folders with "
-                        f"CONTCARs are present)."
+                        f"output structure files are present)."
                     )
     return low_energy_defects
 
@@ -356,10 +360,12 @@ def get_energy_lowering_distortions(
             (Default is current directory = "./")
         code (:obj:`str`, optional):
             Code used for the geometry relaxations. Supported code names are:
-            "vasp", "espresso", "cp2k" and "fhi-aims" (case insensitive).
+            "vasp", "espresso", "cp2k", "castep", "fhi-aims" and "ase"
+            (case insensitive).
             (Default: "vasp")
         structure_filename (:obj:`str`, optional):
-            Name of the file containing the structure.
+            Name of the file containing the structure. Must be set for
+            codes other than VASP, e.g. "ase_relaxed.xyz" for ASE.
             (Default: CONTCAR)
         min_e_diff (:obj:`float`):
             Minimum energy difference (in eV) between the ground-state
@@ -666,10 +672,12 @@ def compare_struct_to_distortions(
             (Default is current directory = "./")
         code (:obj:`str`, optional):
             Code used for the geometry relaxations. Options include:
-            "vasp", "cp2k", "espresso", "castep", "fhi-aims" (case insensitive).
+            "vasp", "cp2k", "espresso", "castep", "fhi-aims" and "ase"
+            (case insensitive).
             (Default: "vasp")
         structure_filename (:obj:`str`, optional):
-            Name of the file containing the structure.
+            Name of the file containing the structure. Must be set for
+            codes other than VASP, e.g. "ase_relaxed.xyz" for ASE.
             (Default: CONTCAR)
         min_dist (:obj:`float`):
             Minimum atomic displacement threshold between structures, in
@@ -834,16 +842,17 @@ def write_retest_inputs(
             test). (Default is current directory = "./")
         code (:obj:`str`):
             Code used for the geometry relaxations. The supported codes
-            include "vasp", "cp2k", "espresso", "castep" and "fhi-aims"
+            include "vasp", "cp2k", "espresso", "castep", "fhi-aims" and "ase"
             (case-insensitive).
             (Default: "vasp")
         input_filename (:obj:`str`):
             Name of the code input file if different from ``ShakeNBreak``
-            default. Only applies to CP2K, Quantum Espresso, CASTEP and
-            FHI-aims. If not specified, ``ShakeNBreak`` default name is
+            default. Only applies to CP2K, Quantum Espresso, CASTEP,
+            FHI-aims and ASE. If not specified, ``ShakeNBreak`` default name is
             assumed, that is: for Quantum Espresso: "espresso.pwi",
             CP2K: "cp2k_input.inp", CASTEP: "castep.param",
-            FHI-aims: "control.in"
+            FHI-aims: "control.in", ASE: "input_structure.xyz" (the input
+            structure, which also holds the charge and spin for ASE)
             (Default: None)
 
     Returns:
@@ -929,6 +938,15 @@ def write_retest_inputs(
                         distorted_dir,
                         output_path,
                         defect_species,
+                        input_filename,
+                    )
+                elif code.lower() == "ase":
+                    _copy_ase_files(
+                        distorted_structure,
+                        distorted_dir,
+                        output_path,
+                        defect_species,
+                        charge,
                         input_filename,
                     )
 
@@ -1186,12 +1204,62 @@ def _copy_fhi_aims_files(
                 f"FHI-aims `geometry.in` format)."
             )
 
+def _copy_ase_files(
+    distorted_structure: Structure,
+    distorted_dir: str,
+    output_path: str,
+    defect_species: str,
+    charge: int,
+    input_filename: str = "input_structure.xyz",
+) -> None:
+    """
+    Write the distorted structure to ``input_filename`` (default ``input_structure.xyz``)
+    in ``distorted_dir``, for testing with ASE in the charge state of ``defect_species``.
+
+    ``atoms.info["charge"]`` is set to ``charge``, and ``atoms.info["spin"]`` is copied
+    from an existing ``input_filename`` of ``defect_species`` (left out, with a warning,
+    if none is found). Any other ``info`` keys carried over from the structure's original
+    relaxation (charge, spin, ``converged``, ``calc_label``) are removed.
+    """
+
+    if not input_filename:
+        input_filename = "input_structure.xyz"
+
+    atoms = distorted_structure.to_ase_atoms()
+    atoms.arrays.pop("oxi_states", None)
+    atoms.info = {} # remove charge/spin/converged/calc_label from old structure
+    atoms.info["charge"] = charge
+
+    # Look for charge/spin of input_structure.xyz in new charge state
+    target_inputs = sorted(Path(output_path, defect_species).glob(f"*/{input_filename}"))
+    # Prefer Unperturbed (always written by snb-generate), else any other distortion folder
+    unperturbed_input = Path(output_path, defect_species, "Unperturbed", input_filename)
+    if unperturbed_input.is_file():
+        target_inputs.insert(0, unperturbed_input)
+    if target_inputs:
+        target_info = read(target_inputs[0]).info
+
+        if "spin" not in target_info:
+            warnings.warn(f"No spin state was found in {target_inputs[0]}, spin will not be set...")
+        else:
+            atoms.info["spin"] = target_info["spin"]
+    else:
+        warnings.warn(f"No spin found in {input_filename} files in {Path(output_path, defect_species)}, "
+                      f"spin will not be set for {distorted_dir}.")
+
+    ase_write(
+        filename=f"{distorted_dir}/{input_filename}",
+        images=atoms,
+        format="extxyz",
+    )  # write input structure file
+
 
 def write_groundstate_structure(
     all: bool = True,
     output_path: str = ".",
     groundstate_folder: str | None = None,
     groundstate_filename: str = "groundstate_POSCAR",
+    code: str = "vasp",
     structure_filename: str = "CONTCAR",
     verbose: bool = False,
 ) -> None:
@@ -1209,7 +1277,7 @@ def write_groundstate_structure(
         output_path (:obj:`str`):
             Path to top-level directory with your distorted defect
             calculation folders (if ``all=True``, else path to single defect
-            folder)(need CONTCAR files for structure matching) and
+            folder)(need code output/structure files) and
             distortion_metadata.json.
             (Default: current directory = "./")
         groundstate_folder (:obj:`str`):
@@ -1218,9 +1286,17 @@ def write_groundstate_structure(
             defect directory))
         groundstate_filename (:obj:`str`):
             Name of the file to write the groundstate structure to.
+            The structure file is copied unchanged, so use a matching
+            name for codes other than VASP (e.g. "groundstate.xyz" for ASE).
             (Default: "groundstate_POSCAR")
+        code (:obj:`str`, optional):
+            Code used for the geometry relaxations, used to parse the
+            energies. Supported code names are: "vasp", "espresso", "cp2k",
+            "castep", "fhi-aims" and "ase" (case insensitive).
+            (Default: "vasp")
         structure_filename (:obj:`str`):
-            Name of the file to read the structure from.
+            Name of the file to read the structure from. Must be set for
+            codes other than VASP, e.g. "ase_relaxed.xyz" for ASE.
             (Default: "CONTCAR")
         verbose (:obj:`bool`):
             Whether to print additional information about the generated folders.
@@ -1236,6 +1312,7 @@ def write_groundstate_structure(
         groundstate_folder,
         groundstate_filename,
         structure_filename,
+        code,
         verbose,
     ):
         if verbose:
@@ -1247,7 +1324,7 @@ def write_groundstate_structure(
                 # ignore parsing warnings in case energies already parsed and output files deleted,
                 # _only_ if energies file already exists
                 warnings.simplefilter("ignore", category=UserWarning)
-            energies_file = parse_energies(defect_species, output_path, verbose=verbose)
+            energies_file = parse_energies(defect_species, output_path, verbose=verbose,code=code)
             defect_species = energies_file.rsplit("/", 1)[-1].replace(".yaml", "")  # in case '+' removed
 
         if energies_file is None:
@@ -1307,6 +1384,7 @@ def write_groundstate_structure(
                     groundstate_folder=groundstate_folder,
                     groundstate_filename=groundstate_filename,
                     structure_filename=structure_filename,
+                    code=code,
                     verbose=verbose,
                 )
     else:
@@ -1319,5 +1397,6 @@ def write_groundstate_structure(
             groundstate_folder=groundstate_folder,
             groundstate_filename=groundstate_filename,
             structure_filename=structure_filename,
+            code=code,
             verbose=verbose,
         )
