@@ -1288,11 +1288,10 @@ def plot(
 @click.option(
     "--filename",
     "-f",
-    help="Name of the file containing the defect structures. Must be set for codes "
-    "other than VASP (e.g. 'ase_relaxed.xyz' for ASE).",
+    help="Name of the file containing the defect structures. If unset, the default output "
+    "file for --code will be used (e.g. 'CONTCAR' for VASP)",
     type=str,
-    default="CONTCAR",
-    show_default=True,
+    default=None,
 )
 @click.option(
     "--min_energy",
@@ -1425,6 +1424,14 @@ def _running_in_defect_dir(path: str = ".", warning_substring: str = ""):
     default=".",
 )
 @click.option(
+    "--code",
+    help = "Code to generate relaxation input files for. "
+    "Options: 'VASP', 'CP2K', 'espresso', 'CASTEP', 'FHI-aims', 'ase'.",
+    default = "VASP",
+    type = str,
+    show_default = True,
+)
+@click.option(
     "--non_verbose",
     "-nv",
     help="Don't print information about ground state structures and generated folders.",
@@ -1480,6 +1487,7 @@ def groundstate(
         groundstate_folder=directory,
         groundstate_filename=groundstate_filename,
         structure_filename=structure_filename,
+        code=code,
         verbose=not non_verbose,
     )
 
