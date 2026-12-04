@@ -39,13 +39,13 @@ def parse_energies(
             Defaults to current directory (".").
         code (:obj:`str`):
             Name of ab-initio code used to run the geometry optimisations, case
-            insensitive. Options include: "vasp", "cp2k", "espresso", "castep"
-            and "fhi-aims". Defaults to "vasp".
+            insensitive. Options include: "vasp", "cp2k", "espresso", "castep",
+            "fhi-aims" and "ase". Defaults to "vasp".
         filename (:obj:`str`):
             Filename of the output file, if different from the ShakeNBreak defaults
             that are defined in the default input files:
             (i.e. vasp: "OUTCAR", cp2k: "relax.out", espresso: "espresso.out",
-            castep: "\*.castep", fhi-aims: "aims.out")
+            castep: "\*.castep", fhi-aims: "aims.out", ase: "ase_relaxed.xyz")
             Defaults to the ``ShakeNBreak`` default filenames.
         verbose (:obj:`bool`):
             If True, print information about renamed/saved-over files.
@@ -433,7 +433,9 @@ def read_structure_w_ase(
 ) -> Structure | str:
     """
     Reads a structure from ``QE``/``FHI-aims``/``CP2K``/``CASTEP`` output file,
-    using ``ASE``, and return it as a ``pymatgen`` ``Structure``.
+    or an ASE extended XYZ file, using ``ASE``, and
+    return it as a ``pymatgen`` ``Structure``. Any ``atoms.info`` entries (e.g.
+    ``charge``, ``spin``) are kept in ``Structure.properties``.
 
     Args:
         filename (:obj:`str`):
