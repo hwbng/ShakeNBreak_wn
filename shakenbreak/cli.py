@@ -1060,7 +1060,7 @@ def analyse(defect, path, code, ref_struct, verbose):
 @click.option(
     "--code",
     help="Code used to run the geometry optimisations. "
-    "Options: 'vasp', 'cp2k', 'espresso', 'castep', 'fhi-aims'.",
+    "Options: 'vasp', 'cp2k', 'espresso', 'castep', 'fhi-aims', 'ase'.",
     type=str,
     default="vasp",
     show_default=True,
@@ -1192,6 +1192,7 @@ def plot(
         return plot_all_defects(
             defect_charges_dict=defects_dict,
             output_path=path,
+            code=code,
             add_colorbar=colorbar,
             metric=metric,
             units=units,
@@ -1225,6 +1226,7 @@ def plot(
             defect_species=defect_species,
             energies_dict=defect_energies_dict,
             output_path=path,
+            code=code,
             add_colorbar=colorbar,
             metric=metric,
             save_format=format,
@@ -1247,6 +1249,7 @@ def plot(
                 defect_species=defect_species,
                 energies_dict=defect_energies_dict,
                 output_path=orig_path,
+                code=code,
                 add_colorbar=colorbar,
                 metric=metric,
                 save_format=format,
