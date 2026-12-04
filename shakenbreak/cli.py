@@ -1437,6 +1437,7 @@ def groundstate(
     groundstate_filename,
     structure_filename,
     path,
+    code: str,
     non_verbose,
 ):
     """
@@ -1467,6 +1468,7 @@ def groundstate(
             groundstate_folder=directory,
             groundstate_filename=groundstate_filename,
             structure_filename=structure_filename,
+            code=code,
             verbose=not non_verbose,
         )
 
