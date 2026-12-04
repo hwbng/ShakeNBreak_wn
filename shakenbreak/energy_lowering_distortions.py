@@ -208,7 +208,7 @@ def _prune_dict_across_charges(
     low_energy_defects: dict,
     defect_pruning_dict: dict,
     code: str = "VASP",
-    structure_filename: str = "CONTCAR",
+    structure_filename: str | None = None,
     output_path: str = ".",
     min_dist: float = 0.2,
     verbose: bool = False,
@@ -236,9 +236,10 @@ def _prune_dict_across_charges(
             (case insensitive).
             (Default: "vasp")
         structure_filename (:obj:`str`, optional):
-            Name of the file containing the structure. Must be set for
-            codes other than VASP, e.g. "ase_relaxed.xyz" for ASE.
-            (Default: CONTCAR)
+            Name of the file containing the structure. If not set, the
+            default file for ``code`` is used (see ``io.parse_structure``),
+            e.g. "CONTCAR" for VASP or "ase_relaxed.xyz" for ASE.
+            (Default: None)
         min_dist (:obj:`float`):
             Minimum atomic displacement threshold between structures, in
             order to consider them not matching (in Å, default = 0.2 Å).
@@ -330,7 +331,7 @@ def get_energy_lowering_distortions(
     defect_charges_dict: dict | None = None,
     output_path: str = ".",
     code: str = "vasp",
-    structure_filename: str = "CONTCAR",
+    structure_filename: str | None = None,
     min_e_diff: float = 0.05,
     min_dist: float = 0.2,
     verbose: bool = False,
@@ -364,9 +365,10 @@ def get_energy_lowering_distortions(
             (case insensitive).
             (Default: "vasp")
         structure_filename (:obj:`str`, optional):
-            Name of the file containing the structure. Must be set for
-            codes other than VASP, e.g. "ase_relaxed.xyz" for ASE.
-            (Default: CONTCAR)
+            Name of the file containing the structure. If not set, the
+            default file for ``code`` is used (see ``io.parse_structure``),
+            e.g. "CONTCAR" for VASP or "ase_relaxed.xyz" for ASE.
+            (Default: None)
         min_e_diff (:obj:`float`):
             Minimum energy difference (in eV) between the ground-state
             defect structure, relative to the ``Unperturbed`` structure,
@@ -479,7 +481,7 @@ def get_energy_lowering_distortions(
                         print(
                             f"Problem parsing final, low-energy structure for {gs_distortion} bond "
                             f"distortion of {defect_species} at {output_path}/{defect_species}"
-                            f"/{bond_distortion}/{structure_filename}. This species will be skipped and "
+                            f"/{bond_distortion}. This species will be skipped and "
                             f"will not be included in low_energy_defects (check relaxation calculation "
                             f"and folder)."
                         )
@@ -553,7 +555,7 @@ def get_energy_lowering_distortions(
                             print(
                                 f"Problem parsing final, low-energy structure for {distortion} bond "
                                 f"distortion of {defect_species} at {output_path}/{defect_species}"
-                                f"/{bond_distortion}/{structure_filename}. This species will be skipped "
+                                f"/{bond_distortion}. This species will be skipped "
                                 f"and will not be included in low_energy_defects (check relaxation "
                                 f"calculation and folder)."
                             )
@@ -649,7 +651,7 @@ def compare_struct_to_distortions(
     defect_species: str,
     output_path: str = ".",
     code: str = "vasp",
-    structure_filename: str = "CONTCAR",
+    structure_filename: str | None = None,
     min_dist: float = 0.2,
     verbose: bool = False,
     **sm_kwargs,
@@ -676,9 +678,10 @@ def compare_struct_to_distortions(
             (case insensitive).
             (Default: "vasp")
         structure_filename (:obj:`str`, optional):
-            Name of the file containing the structure. Must be set for
-            codes other than VASP, e.g. "ase_relaxed.xyz" for ASE.
-            (Default: CONTCAR)
+            Name of the file containing the structure. If not set, the
+            default file for ``code`` is used (see ``io.parse_structure``),
+            e.g. "CONTCAR" for VASP or "ase_relaxed.xyz" for ASE.
+            (Default: None)
         min_dist (:obj:`float`):
             Minimum atomic displacement threshold between structures, in
             orderto consider them not matching (in Å, default = 0.2 Å).

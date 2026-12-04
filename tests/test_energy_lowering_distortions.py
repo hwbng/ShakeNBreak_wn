@@ -255,7 +255,7 @@ class EnergyLoweringDistortionsTestCase(unittest.TestCase):
         mock_print.assert_any_call(
             "Problem parsing final, low-energy structure for -0.35 bond distortion of "
             f"vac_1_Cd_-2 at {self.VASP_CDTE_DATA_DIR}/vac_1_Cd_-2/Bond_Distortion_-35.0"
-            "%/CONTCAR. This species will be skipped and will not be included in "
+            "%. This species will be skipped and will not be included in "
             "low_energy_defects (check relaxation calculation and folder)."
         )
         mock_print.assert_any_call("\nInt_Cd_2")
@@ -370,7 +370,7 @@ class EnergyLoweringDistortionsTestCase(unittest.TestCase):
             mock_print.assert_not_called_with(
                 "Problem parsing final, low-energy structure for -35.0% bond distortion of "
                 f"vac_1_Cd_-2 at {self.VASP_CDTE_DATA_DIR}/vac_1_Cd_-2/Bond_Distortion_-35.0"
-                "%/CONTCAR. This species will be skipped and will not be included in "
+                "%. This species will be skipped and will not be included in "
                 "low_energy_defects (check relaxation calculation and folder)."
             )
             mock_print.assert_any_call(
@@ -585,7 +585,7 @@ class EnergyLoweringDistortionsTestCase(unittest.TestCase):
             mock_print.assert_any_call(
                 "Problem parsing final, low-energy structure for -0.35 bond distortion of "
                 f"vac_1_Cd_-2 at {self.VASP_CDTE_DATA_DIR}/vac_1_Cd_-2/Bond_Distortion_-35.0"
-                "%/CONTCAR. This species will be skipped and will not be included in "
+                "%. This species will be skipped and will not be included in "
                 "low_energy_defects (check relaxation calculation and folder)."
             )
             mock_print.assert_any_call("\nInt_Cd_2")
@@ -1247,7 +1247,6 @@ class EnergyLoweringDistortionsTestCase(unittest.TestCase):
             low_energy_defects = energy_lowering_distortions.get_energy_lowering_distortions(
                 output_path=tmp_dir,
                 code="ase",
-                structure_filename="ase_relaxed.xyz",
                 write_input_files=True,
             )
 

@@ -929,7 +929,7 @@ def parse(defect, path, code, verbose):
 @click.option(
     "--code",
     help="Code used to run the geometry optimisations. "
-    "Options: 'vasp', 'cp2k', 'espresso', 'castep', 'fhi-aims'.",
+    "Options: 'vasp', 'cp2k', 'espresso', 'castep', 'fhi-aims', 'ase'.",
     type=str,
     default="vasp",
     show_default=True,
@@ -1280,7 +1280,7 @@ def plot(
 @click.option(
     "--code",
     help="Code to generate relaxation input files for. "
-    "Options: 'vasp', 'cp2k', 'espresso', 'castep', 'fhi-aims'.",
+    "Options: 'vasp', 'cp2k', 'espresso', 'castep', 'fhi-aims', 'ase'.",
     type=str,
     default="vasp",
     show_default=True,
@@ -1288,7 +1288,8 @@ def plot(
 @click.option(
     "--filename",
     "-f",
-    help="Name of the file containing the defect structures.",
+    help="Name of the file containing the defect structures. Must be set for codes "
+    "other than VASP (e.g. 'ase_relaxed.xyz' for ASE).",
     type=str,
     default="CONTCAR",
     show_default=True,
