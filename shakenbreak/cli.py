@@ -67,7 +67,7 @@ def _write_code_input_files(
         return Dist.write_castep_files(**kwargs)
     if code in ("fhi-aims", "fhi_aims", "fhiaims"):
         return Dist.write_fhi_aims_files(**kwargs)
-    if code in ("ase",): #TODO: Check if any aliases wanted; MACE, nequip etc.
+    if code == "ase":
         return Dist.write_ase_files(verbose=verbose)
     return None
 

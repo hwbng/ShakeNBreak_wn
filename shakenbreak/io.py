@@ -275,7 +275,7 @@ def parse_energies(
             converged, energy, outcar = parse_castep_energy(defect_dir, dist, energy, outcar)
         elif code.lower() in ["fhi-aims", "fhi_aims", "fhiaims"]:
             converged, energy, outcar = parse_fhi_aims_energy(defect_dir, dist, energy, outcar)
-        elif code.lower() in ['ase', 'nequip', 'mace', 'mlip']:
+        elif code.lower() == 'ase':
             converged, energy, outcar = parse_ase_energy(defect_dir, dist, energy, outcar)
 
         if _format_distortion_names(dist) != "Label_not_recognized":
@@ -503,7 +503,7 @@ def parse_structure(
         elif code.lower() == "castep" and not structure_filename:
             structure_filename = "castep.castep"
         elif code.lower() == "ase" and not structure_filename:
-            structure_filename == "ase_relaxed.xyz"
+            structure_filename = "ase_relaxed.xyz"
 
         structure = read_structure_w_ase(f"{structure_path}/{structure_filename}")
     return structure
