@@ -10,7 +10,6 @@ import tempfile
 import os
 from ase.calculators.lj import LennardJones
 from ase.io import read
-from pathlib import Path
 from shakenbreak import mlip
 
 def lj_calculator():
@@ -65,6 +64,10 @@ class MlipTestCase(unittest.TestCase):
                 model='mh-0',
                 head='a'
             )
+
+    def test_invalid_optimiser(self):
+        with pytest.raises(ValueError, match="not found in ASE"):
+            mlip.relax_distortion_folder(self.distorted_folder,lj_calculator(), optimiser="test")
 
     def test_relax_single_distortion(self):
         for optimiser in ["BFGS", "LBFGS", "FIRE"]:
