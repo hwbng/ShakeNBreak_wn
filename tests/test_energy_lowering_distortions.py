@@ -10,7 +10,7 @@ import ase
 import numpy as np
 from doped.utils.efficiency import Structure
 from monty.serialization import dumpfn, loadfn
-from test_cli import if_present_rm
+from test_cli import if_present_rm, setup_ase_defect_dirs
 
 from shakenbreak import energy_lowering_distortions
 from shakenbreak.analysis import _cached_calculate_atomic_disp
@@ -1130,31 +1130,6 @@ class EnergyLoweringDistortionsTestCase(unittest.TestCase):
         )
         assert _cached_calculate_atomic_disp(struct, self.V_Cd_minus_0pt55_structure)[0] < 0.01
 
-    def _setup_ase_defect_dirs(self, tmp_dir, energies):
-        """
-        Copy the CdTe ASE fixtures (``v_Cd_0``, ``v_Cd_+1``) to ``tmp_dir``, add spin to their
-        ``input_structure.xyz`` files, and write fake ``ase_relaxed.xyz`` outputs (the input
-        structure with energies from ``energies``, as {defect_species: {distortion_folder: energy}}).
-        """
-        from ase.calculators.singlepoint import SinglePointCalculator
-
-        spins = {"v_Cd_0": 1, "v_Cd_+1": 2}  # minimum multiplicity for even / odd electron counts
-        for defect_species, spin in spins.items():
-            defect_dir = os.path.join(tmp_dir, defect_species)
-            shutil.copytree(os.path.join(self.ASE_DATA_DIR, "CdTe", defect_species), defect_dir)
-
-            for dist_folder, energy in energies[defect_species].items():
-                input_file = os.path.join(defect_dir, dist_folder, "input_structure.xyz")
-                atoms = ase.io.read(input_file)
-                atoms.info["spin"] = spin
-                ase.io.write(input_file, atoms, format="extxyz")
-
-                # Fake relaxed output: same structure, with the given energy and stale output info
-                atoms.info.update(converged=True, calc_label="lj:test")
-                atoms.calc = SinglePointCalculator(atoms, energy=energy)
-                relaxed_file = os.path.join(defect_dir, dist_folder, "ase_relaxed.xyz")
-                ase.io.write(relaxed_file, atoms, format="extxyz")
-
     def test_write_retest_inputs_ase(self):
         """Test write_retest_inputs() with code="ase" (charge/spin of the target charge state)."""
         import tempfile
@@ -1165,7 +1140,7 @@ class EnergyLoweringDistortionsTestCase(unittest.TestCase):
             "v_Cd_+1": {"Unperturbed": -100.0, "Bond_Distortion_-10.0%": -100.0},
         }
         with tempfile.TemporaryDirectory() as tmp_dir:
-            self._setup_ase_defect_dirs(tmp_dir, energies)
+            setup_ase_defect_dirs(tmp_dir, energies)
 
             # Spin only differs between folders here, to check Unperturbed is used first
             other_input = os.path.join(tmp_dir, "v_Cd_+1", "Bond_Distortion_-10.0%", "input_structure.xyz")
@@ -1243,7 +1218,7 @@ class EnergyLoweringDistortionsTestCase(unittest.TestCase):
         }
 
         with tempfile.TemporaryDirectory() as tmp_dir:
-            self._setup_ase_defect_dirs(tmp_dir, energies)
+            setup_ase_defect_dirs(tmp_dir, energies)
             low_energy_defects = energy_lowering_distortions.get_energy_lowering_distortions(
                 output_path=tmp_dir,
                 code="ase",
@@ -1284,7 +1259,7 @@ class EnergyLoweringDistortionsTestCase(unittest.TestCase):
         }
 
         with tempfile.TemporaryDirectory() as tmp_dir:
-            self._setup_ase_defect_dirs(tmp_dir, energies)
+            setup_ase_defect_dirs(tmp_dir, energies)
             energy_lowering_distortions.write_groundstate_structure(
                 output_path=tmp_dir,
                 groundstate_filename="groundstate.xyz",
