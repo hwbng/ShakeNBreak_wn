@@ -1198,8 +1198,7 @@ class EnergyLoweringDistortionsTestCase(unittest.TestCase):
         """Test get_energy_lowering_distortions() with code="ase", writing the retest inputs."""
         import tempfile
 
-        # Energies (eV) of the fake ase_relaxed.xyz outputs. Energies of exactly 0.0 are skipped
-        # by the parser, so -100 eV is used as the baseline
+        # Energies (eV) of the fake ase_relaxed.xyz outputs.
         energies = {
             "v_Cd_0": {
                 "Unperturbed": -100.0,

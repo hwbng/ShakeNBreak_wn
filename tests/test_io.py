@@ -8,10 +8,17 @@ import warnings
 from doped.utils.efficiency import Composition as doped_Composition
 from doped.utils.efficiency import IStructure as doped_IStructure
 from doped.utils.efficiency import PeriodicSite as doped_PeriodicSite
+from monty.serialization import loadfn
 from pymatgen.core.structure import Composition, IStructure, PeriodicSite, Structure
 
 from shakenbreak.analysis import _cached_calculate_atomic_disp
-from shakenbreak.io import parse_fhi_aims_input, parse_qe_input, read_structure_w_ase, read_vasp_structure
+from shakenbreak.io import (
+    parse_energies,
+    parse_fhi_aims_input,
+    parse_qe_input,
+    read_structure_w_ase,
+    read_vasp_structure,
+)
 
 Composition.__instances__ = {}
 Composition.__eq__ = doped_Composition.__eq__
@@ -133,3 +140,50 @@ class IoTestCase(unittest.TestCase):
             "relax_geometry": ["bfgs", 0.001],
         }
         assert test_params == params
+
+    def test_parse_energies_ase(self):
+        """Test parse_energies() with code="ase", reading the ase_relaxed.xyz outputs."""
+        import contextlib
+        import io as std_io
+        import tempfile
+
+        import ase.io
+        from test_cli import setup_ase_defect_dirs
+
+        # Energies (eV) of the fake ase_relaxed.xyz outputs.
+        energies = {
+            "v_Cd_0": {
+                "Unperturbed": -100.0,
+                "Bond_Distortion_-10.0%": -101.0,
+                "Bond_Distortion_0.0%": -100.2,
+                "Bond_Distortion_10.0%": -100.1,
+                "Dimer": -100.3,
+            },
+            "v_Cd_+1": {"Unperturbed": -100.0},
+        }
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            setup_ase_defect_dirs(tmp_dir, energies)
+            defect_dir = os.path.join(tmp_dir, "v_Cd_0")
+
+            # No converged flag: assumed converged
+            relaxed_file = os.path.join(defect_dir, "Bond_Distortion_0.0%", "ase_relaxed.xyz")
+            atoms = ase.io.read(relaxed_file)
+            atoms.info.pop("converged")
+            ase.io.write(relaxed_file, atoms, format="extxyz")
+
+            # converged=False: still parsed, but reported as not fully relaxed
+            relaxed_file = os.path.join(defect_dir, "Dimer", "ase_relaxed.xyz")
+            atoms = ase.io.read(relaxed_file)
+            atoms.info["converged"] = False
+            ase.io.write(relaxed_file, atoms, format="extxyz")
+
+            stdout = std_io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                parse_energies("v_Cd_0", tmp_dir, code="ase")
+
+            assert "Dimer for v_Cd_0 is not fully relaxed" in stdout.getvalue()
+            assert "Bond_Distortion_0.0% for v_Cd_0 is not fully relaxed" not in stdout.getvalue()
+            assert loadfn(os.path.join(defect_dir, "v_Cd_0.yaml")) == {
+                "distortions": {-0.1: -101.0, 0.0: -100.2, 0.1: -100.1, "Dimer": -100.3},
+                "Unperturbed": -100.0,
+            }
