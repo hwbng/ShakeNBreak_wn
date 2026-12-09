@@ -1,6 +1,8 @@
 """Tests for the ``shakenbreak.io`` module."""
 
 import os
+import shutil
+import tempfile
 import unittest
 import warnings
 
@@ -57,7 +59,9 @@ class IoTestCase(unittest.TestCase):
                 "Problem parsing structure from "
                 f"{os.path.join(self.VASP_CDTE_DATA_DIR, 'CdTe_sub_1_In_on_Cd_1.yaml')}; "
                 "KeyError('lattice'). Storing as 'Not converged'. Check file & relaxation."
-            )
+            ).replace(
+                "\\", "/"
+            )  # read_vasp_structure() normalises to forward slashes
             user_warnings = [warning for warning in w if warning.category is UserWarning]
             assert len(user_warnings) == 1
             assert warning_message in str(user_warnings[0].message)
@@ -187,3 +191,17 @@ class IoTestCase(unittest.TestCase):
                 "distortions": {-0.1: -101.0, 0.0: -100.2, 0.1: -100.1, "Dimer": -100.3},
                 "Unperturbed": -100.0,
             }
+
+    def test_parse_energies_output_filename(self):
+        """Test ``parse_energies`` using ``filename`` when the default output file is absent."""
+        for code, subdir, default_output in [
+            ("espresso", "quantum_espresso", "espresso.out"),
+            ("cp2k", "cp2k", "relax.out"),
+            ("fhi-aims", "fhi_aims", "aims.out"),
+        ]:
+            with tempfile.TemporaryDirectory() as tmp:
+                shutil.copytree(f"{self.DATA_DIR}/{subdir}/vac_1_Cd_0", f"{tmp}/vac_1_Cd_0")
+                dist_dir = f"{tmp}/vac_1_Cd_0/Bond_Distortion_30.0%"
+                os.rename(f"{dist_dir}/{default_output}", f"{dist_dir}/custom.out")
+                energies_file = parse_energies("vac_1_Cd_0", tmp, code=code, filename="custom.out")
+                assert loadfn(energies_file) == loadfn(f"{tmp}/vac_1_Cd_0/test_vac_1_Cd_0.yaml")
