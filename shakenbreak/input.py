@@ -3028,14 +3028,12 @@ class Distortions:
                 Path to directory in which to write distorted defect structures
                 (Default is current directory: ".")
             spin (:obj:`dict`, optional):
-                Spin multiplicities (2S+1) to use instead of the default, for
-                specific defect charge states, as ``{folder_name: multiplicity}``,
-                where ``folder_name`` is the defect charge state folder name
-                (e.g. ``{"v_Cd_0": 3, "v_Cd_+1": 4}``). Each multiplicity must
-                be >= 1 and consistent with the number of electrons (odd
-                multiplicity for an even number of electrons, even for odd);
-                otherwise a warning is raised and the default is used. Charge
-                states not in ``spin`` use the default.
+                Spin multiplicities (2S+1) for specific defect charge states, as
+                ``{folder_name: multiplicity}``, where ``folder_name`` is the defect
+                charge state folder name (e.g. ``{"v_Cd_0": 3, "v_Cd_+1": 4}``).
+                Multiplicities must be >= 1 and consistent with the number of electrons. Charge
+                states not in ``spin`` use default values (1 for even, 2 for odd corresponding
+                to S = 0, S = 1/2).
                 (Default: None)
             verbose (:obj:`bool`, optional):
                 Whether to print distortion information (bond atoms and
@@ -3068,6 +3066,7 @@ class Distortions:
 
             # Default: lowest spin multiplicity (2S+1) allowed by the electron count
             # (matching convention for MACE-OMol, UMA, etc.)
+            # Note: MACE-POLAR uses ['total_spin'] instead.
             default_spin = 1 if nelm % 2 == 0 else 2
             atoms.info["spin"] = default_spin
 
