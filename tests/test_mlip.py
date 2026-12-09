@@ -281,6 +281,33 @@ class MlipTestCase(unittest.TestCase):
         # Printed messages use the folder name rather than "."
         mock_print.assert_any_call("Relaxing Bond_Distortion_10.0%...")
 
+    def test_relax_all_path_distortion_folder(self):
+        # Set `path` to a single distortion folder, from another working directory: only that
+        # folder should be relaxed
+        results = mlip.relax_all(lj_calculator(), path=self.distorted_folder, steps=1)
+
+        self.assertEqual(list(results), ["v_Cd_0"])
+        self.assertEqual(list(results["v_Cd_0"]), ["Bond_Distortion_10.0%"])
+        self.assertTrue(os.path.isfile(os.path.join(self.distorted_folder, "ase_relaxed.xyz")))
+        # Other distortion folders of the defect are not relaxed
+        unperturbed_folder = os.path.join(self.cdte_dir, "v_Cd_0", "Unperturbed")
+        self.assertFalse(os.path.isfile(os.path.join(unperturbed_folder, "ase_relaxed.xyz")))
+
+    def test_relax_all_restores_working_directory(self):
+        # relax_all changes into `path`, so check the working directory is changed back, both
+        # after relaxing and after returning early when no distortion folders are found
+        start_dir = os.getcwd()
+
+        mlip.relax_all(lj_calculator(), path=self.cdte_dir, steps=1)
+        self.assertEqual(os.getcwd(), start_dir)
+
+        empty_dir = os.path.join(self.tmp_dir, "empty")
+        os.mkdir(empty_dir)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # "No distortion folders" warning
+            mlip.relax_all(lj_calculator(), path=empty_dir)
+        self.assertEqual(os.getcwd(), start_dir)
+
     def test_relax_all_no_folders(self):
         empty_dir = os.path.join(self.tmp_dir, "empty")
         os.mkdir(empty_dir)
