@@ -3210,6 +3210,51 @@ class InputTestCase(unittest.TestCase):
             # instead computed from oxidation states
             assert struct.properties["charge"] == charge
 
+    def test_write_ase_files_spin(self):
+        """Test spin multiplicities written by write_ase_files, default and user-specified."""
+        Dist = input.Distortions(
+            {"vac_1_Cd": self.V_Cd_entries},
+            oxidation_states={"Cd": +2, "Te": -2},
+            bond_distortions=[0.3],
+        )
+
+        def read_spin(charge):
+            """Read the spin multiplicity written for a given V_Cd charge state."""
+            sign = "+" if charge > 0 else ""
+            atoms = read(f"vac_1_Cd_{sign}{charge}/Unperturbed/input_structure.xyz")
+            return atoms.info["spin"]
+
+        # Default: lowest multiplicity for the electron count. Cd (Z=48) and Te (Z=52) are both
+        # even, so neutral V_Cd has an even electron count
+        with tempfile.TemporaryDirectory() as tmp_dir, contextlib.chdir(tmp_dir):
+            Dist.write_ase_files()
+            for charge in self.V_Cd.user_charges:
+                expected_spin = 1 if charge % 2 == 0 else 2
+                assert read_spin(charge) == expected_spin
+
+        # Valid user overrides (triplet for even electron count, quartet for odd) are used, without
+        # warnings; charge states not in ``spin`` keep the default
+        with tempfile.TemporaryDirectory() as tmp_dir, contextlib.chdir(tmp_dir):
+            with warnings.catch_warnings(record=True) as caught_warnings:
+                warnings.simplefilter("always")
+                Dist.write_ase_files(spin={"vac_1_Cd_0": 3, "vac_1_Cd_-1": 4})
+            assert not any("Spin multiplicity" in str(w.message) for w in caught_warnings)
+            assert read_spin(0) == 3
+            assert read_spin(-1) == 4
+            # Fallback to defaults for invalid spins
+            assert read_spin(-2) == 1
+            assert read_spin(1) == 2
+
+        # Invalid user overrides warn and fall back to the default
+        for invalid_spin, charge, default_spin in [
+            ({"vac_1_Cd_0": 2}, 0, 1),
+            ({"vac_1_Cd_-1": 0}, -1, 2),
+        ]:
+            with tempfile.TemporaryDirectory() as tmp_dir, contextlib.chdir(tmp_dir):
+                with pytest.warns(UserWarning, match="Spin multiplicity .* is invalid"):
+                    Dist.write_ase_files(spin=invalid_spin)
+                assert read_spin(charge) == default_spin
+
     def test_apply_distortions(self):
         """Test method apply_distortions."""
         # test default `stdev` and `seed` setting in Distortions() with Int_Cd_2
